@@ -24,6 +24,18 @@ return {
     notes_subdir = 'notes',
     -- see below for full list of options 👇
 
+    -- Write aliases, tags and any other properties, but no 'id' (the file name already is the id).
+    frontmatter = {
+      func = function(note)
+        local out = { aliases = note.aliases, tags = note.tags }
+        for k, v in pairs(note.metadata or {}) do
+          out[k] = v
+        end
+        return out
+      end,
+      sort = { 'aliases', 'tags' },
+    },
+
     completion = {
       nvim_cmp = false,
       blink = true,
@@ -44,30 +56,14 @@ return {
     ---@param title string|?
     ---@return string
     note_id_func = function(title)
-      -- Create note IDs in a Zettelkasten format with a timestamp and a suffix.
-      -- In this case a note with the title 'My new note' will be given an ID that looks
-      -- like '1657296016-my-new-note', and therefore the file name '1657296016-my-new-note.md'.
-      -- You may have as many periods in the note ID as you'd like—the ".md" will be added automatically
-      local prefix = ''
-      local suffix = tostring(os.date('%m', os.time()))
-        .. '-'
-        .. tostring(os.date('%d', os.time()))
-        .. '-'
-        .. tostring(os.date('%Y', os.time()))
-        .. '_'
-        .. tostring(os.date('%H', os.time()))
-        .. '-'
-        .. tostring(os.date('%S', os.time()))
-      if title ~= nil then
-        -- If title is given, transform it into valid file name.
-        prefix = title:gsub(' ', '-'):gsub('[^A-Za-z0-9-]', ''):lower()
-      else
-        -- If title is nil, just add 4 random uppercase letters to the suffix.
-        for _ = 1, 4 do
-          prefix = prefix .. string.char(math.random(65, 90))
-        end
+      -- Use the title itself as the ID / file name, e.g. 'Edit Distance' -> 'Edit Distance.md'.
+      if title ~= nil and title:match '%S' then
+        -- Strip characters Obsidian doesn't allow in file names (a colon becomes ' -').
+        local id = title:gsub(':', ' -'):gsub('[\\/*"<>|?#%^%[%]]', ''):gsub('%s+', ' ')
+        return vim.trim(id)
       end
-      return prefix .. '-' .. suffix
+      -- No title given: fall back to 'Untitled <date time>'.
+      return 'Untitled ' .. os.date '%Y-%m-%d %H-%M-%S'
     end,
 
     -- Optional, customize how note file names are generated given the ID, target directory, and title.
@@ -106,7 +102,7 @@ return {
       hl_group = '@property', -- Use another hl group
     },
 
-    new_notes_location = 'notes_subdir',
+    new_notes_location = 'current_dir',
 
     -- Optional, configure additional syntax highlighting / extmarks.
     -- This requires you have `conceallevel` set to 1 or 2. See `:help conceallevel` for more details.
